@@ -128,19 +128,45 @@ void ublox_neo6m_parse_nmea_sentence() {
     }
 }
 
-int ublox_neo6m_get_time_offset_CEST() {
-    int offset = 1; // default winter
+static int day_of_week(int year, int month, int day) {
+    static const int month_offsets[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
+    if (month < 3) {
+        year--;
+    }
+    return (year + year / 4 - year / 100 + year / 400 + month_offsets[month - 1] + day) % 7;
+}
 
-    // get month to decide if winter or summer
-    const char *ds = nmea_data.gprmc_date;
-    if (ds[2] < '0' || ds[2] > '9' || ds[3] < '0' || ds[3] > '9') {
-        return offset;
+int ublox_neo6m_get_time_offset_CEST() {
+    const char *date = nmea_data.gprmc_date;
+    const char *time = nmea_data.gprmc_timestamp;
+    for (int i = 0; i < 6; i++) {
+        if (date[i] < '0' || date[i] > '9' || time[i] < '0' || time[i] > '9') {
+            return 1;
+        }
     }
-    const int month = (ds[2] - '0') * 10 + (ds[3] - '0');
-    if (month >= 4 && month <= 9) {
-        offset = 2; // summer offset
+
+    const int day = (date[0] - '0') * 10 + (date[1] - '0');
+    const int month = (date[2] - '0') * 10 + (date[3] - '0');
+    const int year = 2000 + (date[4] - '0') * 10 + (date[5] - '0');
+    const int hour = (time[0] - '0') * 10 + (time[1] - '0');
+    if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23) {
+        return 1;
     }
-    return offset;
+
+    bool daylight_saving = false;
+    if (month > 3 && month < 10) {
+        daylight_saving = true;
+    } else if (month == 3 || month == 10) {
+        const int month_last_day = 31;
+        const int last_sunday = month_last_day - day_of_week(year, month, month_last_day);
+        if (month == 3) {
+            daylight_saving = day > last_sunday || (day == last_sunday && hour >= 1);
+        } else {
+            daylight_saving = day < last_sunday || (day == last_sunday && hour < 1);
+        }
+    }
+
+    return daylight_saving ? 2 : 1;
 }
 
 char *ublox_neo6m_get_timestamp() {
