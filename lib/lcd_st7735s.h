@@ -91,4 +91,7 @@ int lcd_st7735s_set_line(const char *text, int index, UWORD color_foreground);
  */
 int lcd_st7735s_draw_lines(void);
 
+/* Send the current custom Paint framebuffer to the display. */
+int lcd_st7735s_present(void);
+
 #endif //SPEEDOMETER_LCD_ST7735S_H
