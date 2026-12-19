@@ -73,3 +73,12 @@ int lcd_st7735s_draw_lines() {
     LCD_1IN8_Display(lcd_buffer);
     return EXIT_SUCCESS;
 }
+
+int lcd_st7735s_present(void) {
+    if (lcd_buffer == NULL) {
+        printf("lcd_st7735s_draw_string failed!\n");
+        return EXIT_FAILURE;
+    }
+    LCD_1IN8_Display(lcd_buffer);
+    return EXIT_SUCCESS;
+}
