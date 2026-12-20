@@ -21,6 +21,29 @@ static int speed_kmh = 0;
 static bool sensors_valid = false;
 static bool gps_fix_valid = false;
 
+static void draw_dashboard(void);
+static void do_temperature(dht22_data_t *dht22_data);
+static void do_gps(void);
+
+void core1_entry(void) {
+    while (true) do_gps();
+}
+
+int main(void) {
+    pico_rp2350_init();
+    if (lcd_st7735s_lock()) {
+        draw_dashboard();
+        lcd_st7735s_unlock();
+    }
+    multicore_launch_core1(core1_entry);
+
+    dht22_data_t dht22_data;
+    while (true) {
+        do_temperature(&dht22_data);
+        sleep_ms(2000); /* DHT22 requires at least 2 seconds between reads. */
+    }
+}
+
 static void draw_dashboard(void) {
     Paint_Clear(BG);
 
@@ -73,29 +96,7 @@ static void draw_dashboard(void) {
     lcd_st7735s_present();
 }
 
-void do_temperature(dht22_data_t *dht22_data);
-void do_gps(void);
-
-void core1_entry(void) {
-    while (true) do_gps();
-}
-
-int main(void) {
-    pico_rp2350_init();
-    if (lcd_st7735s_lock()) {
-        draw_dashboard();
-        lcd_st7735s_unlock();
-    }
-    multicore_launch_core1(core1_entry);
-
-    dht22_data_t dht22_data;
-    while (true) {
-        do_temperature(&dht22_data);
-        sleep_ms(2000); /* DHT22 requires at least 2 seconds between reads. */
-    }
-}
-
-void do_temperature(dht22_data_t *dht22_data) {
+static void do_temperature(dht22_data_t *dht22_data) {
     if (!dht22_read(dht22_data)) {
         printf("DHT22 read failed\n");
         return;
@@ -110,7 +111,7 @@ void do_temperature(dht22_data_t *dht22_data) {
     }
 }
 
-void do_gps(void) {
+static void do_gps(void) {
     if (!ublox_neo6m_read_next_nmea_sentence()) {
         return;
     }
